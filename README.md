@@ -43,6 +43,7 @@ Hooks only add a note to Claude's context. None blocks anything unless you opt i
 env -u ERRAND_ROUTER_CONFIG HOME="$(mktemp -d)" node tests/plugin/run.mjs   # must exit 0; needs only node and git
 node scripts/run-plugin-tests.mjs plugins/<name>                             # one split plugin
 node scripts/sync-lib.mjs --check                                            # fails when a shared lib copy drifted
+node tests/lint.mjs                                                        # repository rules: no home paths, no secrets, no dead links; must exit 0
 ```
 
 ## License
