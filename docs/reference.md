@@ -228,6 +228,17 @@ Ledgers, shadow-run patch pairs, Astra job state and the dashboard's page and ca
 Set `HARNESS_DATA_DIR` to keep the history somewhere durable, or override one file at a time with `COMPOSER_LANE_LOG`, `DELEGATE_LEDGER`, `ROUTING_LEDGER`, `ERRAND_ROUTER_LEDGER`, `AGENT_RUNS_LEDGER` or `HARNESS_DASHBOARD_OUT`.
 Run a script by hand, with neither variable set, and it falls back to `~/.claude/harness-data/`.
 
+## Composer run ledger rows
+
+Each `code` row in `runs.jsonl` (or `COMPOSER_LANE_LOG`) now carries `caller_session`, the Claude Code session that launched the run (`--caller-session` wins over `CLAUDE_CODE_SESSION_ID`).
+`usage_raw` is a copy of the engine's `usage` object with only keys whose values are finite numbers, or null when no usage block arrived.
+`reasoning_tokens` is the numeric value of the first `usage` key whose name matches `/reason|think/i`, or null when none exists.
+`cost_partial` is true when `cost_usd` came from the local rate formula (not `total_cost_usd` from the CLI) and cache read or write tokens were present, meaning the dollar figure omits uncached cache pricing.
+
+Each `check` invocation appends one ledger row with `phase: "check"`, fields `decision`, `why`, `branch`, `in_place`, `files`, `touched_tests`, `test_cmd`, `tests_passed`, and `caller_session`.
+That append is best-effort: a refused write does not change the printed JSON or the exit code.
+Check rows have no `ok` field; the harness dashboard maps `decision` to outcomes instead of treating missing `ok` as failure.
+
 ## Security notes
 
 The coding scripts strip credential-shaped environment variables before spawning an engine, and `remote-run.mjs` refuses to send `.env` files, keys, and files containing secret-shaped strings.

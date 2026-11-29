@@ -17,7 +17,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFile, readFile, mkdir, writeFile, rm } from 'node:fs/promises';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -409,6 +409,25 @@ async function runCode() {
     };
   }
 
+  const costUsd = parsed?.total_cost_usd ?? cost(model, usage);
+  const cacheRead = usage?.cacheReadTokens ?? 0;
+  const cacheWrite = usage?.cacheWriteTokens ?? 0;
+  let usage_raw = null;
+  if (usage) {
+    usage_raw = {};
+    for (const [k, v] of Object.entries(usage)) {
+      if (Number.isFinite(v)) usage_raw[k] = v;
+    }
+  }
+  let reasoning_tokens = null;
+  if (usage) {
+    for (const [k, v] of Object.entries(usage)) {
+      if (/reason|think/i.test(k) && Number.isFinite(v)) { reasoning_tokens = v; break; }
+    }
+  }
+  const cost_partial = parsed?.total_cost_usd == null && typeof costUsd === 'number'
+    && (cacheRead > 0 || cacheWrite > 0);
+
   const record = {
     ts: new Date().toISOString(),
     phase: 'code',
@@ -433,12 +452,16 @@ async function runCode() {
     duration_ms: parsed?.duration_ms ?? null,
     duration_api_ms: parsed?.duration_api_ms ?? null,
     session_id: parsed?.session_id ?? codexId,
+    caller_session: arg('caller-session') || process.env.CLAUDE_CODE_SESSION_ID || null,
     tokens_in: usage?.inputTokens ?? null,
     tokens_out: usage?.outputTokens ?? null,
     cache_read: usage?.cacheReadTokens ?? null,
     cache_write: usage?.cacheWriteTokens ?? null,
+    usage_raw,
+    reasoning_tokens,
     // Claude Code reports real dollars; cursor arms are priced from the rate card.
-    cost_usd: parsed?.total_cost_usd ?? cost(model, usage),
+    cost_usd: costUsd,
+    cost_partial,
     error: failed ? (err.trim() || parsed?.result || 'unknown failure').slice(0, 500) : null,
   };
   await log(record);
@@ -635,6 +658,23 @@ async function runCheck() {
       test_cmd: testCmd || null,
       tests_passed: extra.passed == null ? null : extra.passed,
     }, null, 2));
+    try {
+      const row = {
+        ts: new Date().toISOString(),
+        phase: 'check',
+        decision,
+        why,
+        branch: branch || null,
+        in_place: inPlace,
+        files: extra.files == null ? null : extra.files,
+        touched_tests: !!extra.touched,
+        test_cmd: testCmd || null,
+        tests_passed: extra.passed == null ? null : extra.passed,
+        caller_session: arg('caller-session') || process.env.CLAUDE_CODE_SESSION_ID || null,
+      };
+      mkdirSync(path.dirname(LOG), { recursive: true });
+      appendFileSync(LOG, JSON.stringify(row) + '\n', 'utf8');
+    } catch { /* ledger must not change stdout or exit code */ }
     process.exit(0);
   };
 

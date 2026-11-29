@@ -154,6 +154,11 @@ export function fromRuns(r) {
     const v = safeTok(r.verdict);
     return [{ t, box: 'cursor', kind: 'check', outcome: v === 'MERGED' ? 'ok' : v === 'REJECT' ? 'fail' : 'warn', detail: join('check', v || 'no verdict'), from: 'ai-coder' }];
   }
+  if (r.phase === 'check') {
+    const d = safeTok(r.decision);
+    const outcome = d === 'MERGE' || d === 'MERGE_UNVERIFIED' ? 'ok' : d === 'REJECT' ? 'fail' : 'warn';
+    return [{ t, box: 'cursor', kind: 'check', outcome, detail: join('check', d || 'no decision'), from: 'ai-coder' }];
+  }
   const ok = r.ok === true && !(r.error && /reported success but/i.test(r.error));
   const fail = r.ok === false || (r.exit_code != null && r.exit_code !== 0) || !ok;
   return [{ t, box, kind: 'run-' + safeTok(r.phase || 'code'), outcome: fail ? 'fail' : 'ok',
