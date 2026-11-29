@@ -35,6 +35,7 @@ for (const f of [RG, ER]) {
 const HOOK = { rg: realpathSync(RG), er: realpathSync(ER) };
 const COMPOSER_RUN = path.resolve(HERE, '..', '..', 'plugins', 'ech', 'scripts', 'composer-run.mjs');
 const SNAPSHOT_PATH = path.resolve(HERE, '..', '..', 'plugins', 'ech', 'scripts', 'lib', 'snapshot-path.mjs');
+const OFFLOAD = path.resolve(HERE, '..', '..', 'plugins', 'ech', 'scripts', 'harness-dashboard', 'offload.mjs');
 
 const TMP = realpathSync(mkdtempSync(path.join(tmpdir(), 'hook-plugin-')));
 const HOME_DIR = path.join(TMP, 'home');
@@ -543,6 +544,213 @@ try {
     exit = 1;
   }
 
+  // offload.mjs: temp HOME with transcripts, runs.jsonl, dedupe and share rules.
+  try {
+    const OFFLOAD_SID = '11111111-2222-3333-4444-555555555555';
+    const offloadRoot = path.join(TMP, 'offload-fixture');
+    const offloadHome = path.join(offloadRoot, 'home');
+    const offloadData = path.join(offloadRoot, 'data');
+    const offloadProjects = path.join(offloadHome, '.claude', 'projects', '-proj');
+    const sessDir = path.join(offloadProjects, OFFLOAD_SID, 'subagents');
+    mkdirSync(sessDir, { recursive: true });
+    const ts = new Date().toISOString();
+    const assist = (id, u) => JSON.stringify({
+      type: 'assistant', timestamp: ts, sessionId: OFFLOAD_SID,
+      message: { id, role: 'assistant', model: 'claude-sonnet', usage: {
+        input_tokens: u.in, cache_creation_input_tokens: u.cc, cache_read_input_tokens: u.cr, output_tokens: u.out,
+      } },
+    });
+    const mainFile = path.join(offloadProjects, `${OFFLOAD_SID}.jsonl`);
+    put(mainFile, [assist('msg-dup-1', { in: 100, cc: 10, cr: 50, out: 20 }), assist('msg-dup-1', { in: 100, cc: 10, cr: 50, out: 20 })].join('\n') + '\n');
+    const agentId = 'agent001';
+    put(path.join(sessDir, `agent-${agentId}.jsonl`), assist('msg-sub-1', { in: 30, cc: 5, cr: 10, out: 15 }) + '\n');
+    put(path.join(sessDir, `agent-${agentId}.meta.json`), JSON.stringify({ agentType: 'ech:ai-coder' }) + '\n');
+    const runsPath = path.join(offloadData, 'runs.jsonl');
+    const runRow = o => JSON.stringify({ ts, phase: 'code', ...o }) + '\n';
+    put(runsPath, [
+      runRow({ engine: 'cursor-agent', caller_session: OFFLOAD_SID, session_id: 'curs-sess', tokens_in: 200, tokens_out: 100, cache_read: 5, cost_usd: 0.01, task: 't1' }),
+      runRow({ engine: 'codex', caller_session: OFFLOAD_SID, session_id: 'cod-sess', tokens_in: 50, tokens_out: 25, task: 't2' }),
+      runRow({ engine: 'claude-code', caller_session: OFFLOAD_SID, session_id: 'cl-sess', tokens_in: 1000, tokens_out: 500, task: 't3' }),
+      runRow({ engine: 'cursor-agent', caller_session: OFFLOAD_SID, session_id: 'sh-sess', tokens_in: 999, tokens_out: 999, task: 'job-shadow' }),
+      runRow({ engine: 'cursor-agent', caller_session: null, session_id: 'orphan-engine-sess', tokens_in: 40, tokens_out: 10, task: 't4' }),
+    ].join(''));
+    const offloadEnv = {
+      PATH: process.env.PATH || '/usr/bin:/bin',
+      HOME: offloadHome,
+      HARNESS_DATA_DIR: offloadData,
+      CLAUDE_PROJECTS_DIR: path.join(offloadHome, '.claude', 'projects'),
+      COMPOSER_LANE_LOG: runsPath,
+      DELEGATION_CALLS_LEDGER: path.join(offloadData, 'missing-delegation-calls.jsonl'),
+    };
+    const OFFLOAD_CAVEAT_SNIPS = [
+      'OFFLOAD SHARE, not a counterfactual saving',
+      'not comparable across models',
+      'unjoined',
+    ];
+    const jsonR = spawnSync(process.execPath, [OFFLOAD, '--json', '--days', '14'], { env: offloadEnv, encoding: 'utf8' });
+    if (jsonR.status !== 0) throw new Error(`offload --json exit ${jsonR.status}: ${jsonR.stderr}`);
+    const rep = JSON.parse(jsonR.stdout);
+    const claudeFresh = 100 + 10 + 20 + 30 + 5 + 15;
+    const offJoined = 200 + 100 + 50 + 25;
+    const shareDeleg = offJoined / (claudeFresh + offJoined);
+    const offAll = offJoined + 40 + 10;
+    const shareAll = offAll / (claudeFresh + offAll);
+    const offloadOk = jsonR.status === 0
+      && rep.delegation_calls.found === false
+      && rep.extras.claudeCode.runs === 1
+      && rep.extras.shadow.runs === 1
+      && rep.extras.unjoined.runs === 1
+      && rep.headline.delegating.off_claude_fresh === offJoined
+      && Math.abs(rep.headline.delegating.offload_share_fresh - shareDeleg) < 1e-9
+      && rep.headline.all.off_claude_fresh === offAll
+      && Math.abs(rep.headline.all.offload_share_fresh - shareAll) < 1e-9
+      && rep.caveats.length === 4
+      && rep.delegation_bash.found === false
+      && rep.joins.exact.runs === 2
+      && rep.joins.inferred.runs === 0
+      && rep.joins.unjoined.runs === 1
+      && rep.scan.rowsDropped >= 1;
+    results.push(`${offloadOk ? 'PASS' : 'FAIL'} po-offload-fixture — --json totals, dedupe, claude-code/shadow/unjoined excluded from delegating share`);
+    if (!offloadOk) exit = 1;
+    const textR = spawnSync(process.execPath, [OFFLOAD, '--days', '14'], { env: offloadEnv, encoding: 'utf8' });
+    const caveatsOk = textR.status === 0 && OFFLOAD_CAVEAT_SNIPS.every(c => textR.stdout.includes(c))
+      && textR.stdout.includes('Joins marked inferred come from timestamps');
+    results.push(`${caveatsOk ? 'PASS' : 'FAIL'} po-offload-text — text report prints the four caveat lines`);
+    if (!caveatsOk) exit = 1;
+    const hookMissingOk = textR.stdout.includes('delegation-bash.jsonl: not found');
+    results.push(`${hookMissingOk ? 'PASS' : 'FAIL'} po-offload-hook-missing — missing delegation-bash ledger reported, no crash`);
+    if (!hookMissingOk) exit = 1;
+
+    const INFER_SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const inferRoot = path.join(TMP, 'offload-infer');
+    const inferHome = path.join(inferRoot, 'home');
+    const inferData = path.join(inferRoot, 'data');
+    const inferProj = path.join(inferHome, '.claude', 'projects', '-infer');
+    mkdirSync(inferProj, { recursive: true });
+    const inferTs = '2026-11-20T12:00:30.000Z';
+    const wallMs = 25_000;
+    const startMs = Date.parse(inferTs) - wallMs;
+    const hookNear = new Date(startMs + 5e3).toISOString().replace('.000Z', '+00:00');
+    const hookFarProj = new Date(startMs + 40e3).toISOString().replace('.000Z', '+00:00');
+    const inferAssist = JSON.stringify({
+      type: 'assistant', timestamp: inferTs, sessionId: INFER_SID,
+      message: { id: 'infer-main', role: 'assistant', model: 'claude-sonnet', usage: {
+        input_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 10,
+      } },
+    });
+    put(path.join(inferProj, `${INFER_SID}.jsonl`), inferAssist + '\n');
+    const inferRuns = path.join(inferData, 'runs.jsonl');
+    put(inferRuns, JSON.stringify({
+      ts: inferTs, phase: 'code', engine: 'cursor-agent', caller_session: null,
+      session_id: 'cursor-only-sess', workspace: '/tmp/x/proj', wall_ms: wallMs,
+      tokens_in: 80, tokens_out: 20, task: 'infer-task',
+    }) + '\n');
+    const inferHook = path.join(inferData, 'delegation-bash.jsonl');
+    put(inferHook, [
+      JSON.stringify({ ts: hookNear, session_id: 'wrong-session-11111111-2222-3333-4444-555555555555', cwd: '/tmp/x/other', family: 'composer', script: 'composer-run.mjs', flags: '' }),
+      JSON.stringify({ ts: hookFarProj, session_id: INFER_SID, cwd: '/srv/u/proj', family: 'composer', script: 'composer-run.mjs', flags: '' }),
+    ].join('\n') + '\n');
+    const inferEnv = {
+      PATH: offloadEnv.PATH,
+      HOME: inferHome,
+      HARNESS_DATA_DIR: inferData,
+      CLAUDE_PROJECTS_DIR: inferProj,
+      COMPOSER_LANE_LOG: inferRuns,
+      DELEGATION_CALLS_LEDGER: path.join(inferData, 'no-delegation-calls.jsonl'),
+    };
+    const inferR = spawnSync(process.execPath, [OFFLOAD, '--json', '--days', '3650'], { env: inferEnv, encoding: 'utf8' });
+    if (inferR.status !== 0) throw new Error(`offload infer exit ${inferR.status}: ${inferR.stderr}`);
+    const inferRep = JSON.parse(inferR.stdout);
+    const inferB = inferRep.tableB.find(r => r.session === INFER_SID);
+    const inferOk = inferRep.delegation_bash.found === true
+      && inferRep.joins.exact.runs === 0
+      && inferRep.joins.inferred.runs === 1
+      && inferRep.joins.inferred.in === 80
+      && inferRep.joins.unjoined.runs === 0
+      && inferB && inferB.offClaude.in === 80 && inferB.offClaude.out === 20;
+    results.push(`${inferOk ? 'PASS' : 'FAIL'} po-offload-inferred — hook ledger basename match joins run to Claude session`);
+    if (!inferOk) exit = 1;
+
+    const TRAP_SID = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
+    const trapRoot = path.join(TMP, 'offload-trap');
+    const trapHome = path.join(trapRoot, 'home');
+    const trapData = path.join(trapRoot, 'data');
+    const trapProj = path.join(trapHome, '.claude', 'projects', '-trap');
+    mkdirSync(trapProj, { recursive: true });
+    put(path.join(trapProj, `${TRAP_SID}.jsonl`), JSON.stringify({
+      type: 'assistant', timestamp: inferTs, sessionId: TRAP_SID,
+      message: { id: 'trap-1', role: 'assistant', model: 'claude-sonnet', usage: {
+        input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1,
+      } },
+    }) + '\n');
+    const trapRuns = path.join(trapData, 'runs.jsonl');
+    put(trapRuns, JSON.stringify({
+      ts: inferTs, phase: 'code', engine: 'cursor-agent', caller_session: null,
+      session_id: TRAP_SID, tokens_in: 99, tokens_out: 1, task: 'trap',
+    }) + '\n');
+    const trapEnv = { ...inferEnv, HOME: trapHome, HARNESS_DATA_DIR: trapData, CLAUDE_PROJECTS_DIR: trapProj, COMPOSER_LANE_LOG: trapRuns, DELEGATION_BASH_LEDGER: path.join(trapData, 'empty-bash.jsonl') };
+    put(path.join(trapData, 'empty-bash.jsonl'), '');
+    const trapR = spawnSync(process.execPath, [OFFLOAD, '--json', '--days', '3650'], { env: trapEnv, encoding: 'utf8' });
+    const trapRep = JSON.parse(trapR.stdout);
+    const trapOk = trapR.status === 0
+      && trapRep.joins.unjoined.runs === 1
+      && trapRep.joins.inferred.runs === 0
+      && !trapRep.tableB.some(r => r.session === TRAP_SID);
+    results.push(`${trapOk ? 'PASS' : 'FAIL'} po-offload-no-session-id-join — runs.jsonl session_id is never a join key`);
+    if (!trapOk) exit = 1;
+
+    const capRoot = path.join(TMP, 'offload-cap');
+    const capHome = path.join(capRoot, 'home');
+    const capData = path.join(capRoot, 'data');
+    const capProj = path.join(capHome, '.claude', 'projects', '-cap');
+    mkdirSync(capProj, { recursive: true });
+    const capSids = [];
+    let expectedClaudeFresh = 0;
+    for (let i = 0; i < 16; i++) {
+      const sid = `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000`;
+      capSids.push(sid);
+      const fresh = (i + 1) * 10;
+      expectedClaudeFresh += fresh;
+      put(path.join(capProj, `${sid}.jsonl`), JSON.stringify({
+        type: 'assistant', timestamp: inferTs, sessionId: sid,
+        message: { id: `cap-${i}`, role: 'assistant', model: 'claude-sonnet', usage: {
+          input_tokens: fresh, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0,
+        } },
+      }) + '\n');
+    }
+    const capEnv = { ...inferEnv, HOME: capHome, HARNESS_DATA_DIR: capData, CLAUDE_PROJECTS_DIR: capProj,
+      COMPOSER_LANE_LOG: path.join(capData, 'no-runs.jsonl'), DELEGATION_BASH_LEDGER: path.join(capData, 'no-bash.jsonl') };
+    const capR = spawnSync(process.execPath, [OFFLOAD, '--json', '--days', '3650'], { env: capEnv, encoding: 'utf8' });
+    const capRep = JSON.parse(capR.stdout);
+    const claudeFreshTok = t => (t.in || 0) + (t.cache_creation || 0) + (t.out || 0);
+    const capShownFresh = (capRep.tableA_shown || []).reduce((n, r) => n + (r.claudeFresh ?? 0), 0);
+    const capTotalFresh = claudeFreshTok(capRep.tableA_totals.main) + claudeFreshTok(capRep.tableA_totals.subagent);
+    const capOk = capR.status === 0
+      && capRep.tableA.length === 16
+      && (capRep.tableA_shown || []).length === 15
+      && capRep.tableA_omitted === 1
+      && capTotalFresh === expectedClaudeFresh
+      && capShownFresh < expectedClaudeFresh;
+    results.push(`${capOk ? 'PASS' : 'FAIL'} po-offload-table-a-cap — Table A shows 15 sessions, totals over all`);
+    if (!capOk) exit = 1;
+    const emptyHome = path.join(offloadRoot, 'empty-home');
+    mkdirSync(emptyHome, { recursive: true });
+    const emptyEnv = { PATH: offloadEnv.PATH, HOME: emptyHome, HARNESS_DATA_DIR: path.join(offloadRoot, 'empty-data') };
+    const emptyR = spawnSync(process.execPath, [OFFLOAD, '--days', '14'], { env: emptyEnv, encoding: 'utf8' });
+    const emptyOk = emptyR.status === 0 && emptyR.stdout.toLowerCase().includes('no data');
+    results.push(`${emptyOk ? 'PASS' : 'FAIL'} po-offload-empty — empty HOME exits 0 with a no-data report`);
+    if (!emptyOk) exit = 1;
+  } catch (e) {
+    results.push(`FAIL po-offload-fixture — ${e && e.message || e}`);
+    results.push('FAIL po-offload-text — skipped after offload fixture error');
+    results.push('FAIL po-offload-empty — skipped after offload fixture error');
+    results.push('FAIL po-offload-hook-missing — skipped after offload fixture error');
+    results.push('FAIL po-offload-inferred — skipped after offload fixture error');
+    results.push('FAIL po-offload-no-session-id-join — skipped after offload fixture error');
+    results.push('FAIL po-offload-table-a-cap — skipped after offload fixture error');
+    exit = 1;
+  }
+
   // The ledger-guard unit checks live next to the parity tool, which uses the same module.
   const g = spawnSync(process.execPath, [path.join(HERE, 'ledger-guard.test.mjs')], { encoding: 'utf8' });
   results.push(`${g.status === 0 ? 'PASS' : 'FAIL'} ledger-guard — unit checks for the parity ledger split (tests/plugin/ledger-guard.test.mjs)`);
@@ -554,7 +762,7 @@ try {
 const failed = results.filter(r => !r.startsWith('PASS')).length;
 const out = ['PLUGIN-ONLY checks (NEW hooks alone, no originals, no owner config)', ...results,
   `PASS ${results.length - failed} · FAIL ${failed}`];
-if (failed || results.length < CHECKS.length + 6) exit = 1;
+if (failed || results.length < CHECKS.length + 13) exit = 1;
 try { server.closeAllConnections?.(); server.close(); } catch {}
 if (!KEEP) { try { rmSync(TMP, { recursive: true, force: true }); } catch {} }
 // A pipe is asynchronous on macOS: exit only once the table is flushed.

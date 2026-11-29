@@ -168,6 +168,15 @@ The page reads complete with JavaScript off, and `build.mjs` fails if the JS-off
 Only enum fields, numbers and basenames ever reach it — no prompt text, no command text, no file contents, no error messages.
 Flags and the optional per-agent run hook are in [its own README](../plugins/ech/scripts/harness-dashboard/README.md).
 
+## Offload report
+
+`node plugins/ech/scripts/harness-dashboard/offload.mjs` is a read-only CLI for the last N days (default 14, `--days`).
+It scans Claude Code transcripts (`CLAUDE_PROJECTS_DIR` or `~/.claude/projects`), `runs.jsonl` code rows, optionally `delegation-bash.jsonl` at `DELEGATION_BASH_LEDGER` or under the harness data directory (inferred joins from hook timestamps), and optionally `delegation-calls.jsonl` at `DELEGATION_CALLS_LEDGER`.
+Assistant usage is deduped by `message.id` across resume and compaction replays; off-Claude code rows are classified by `engine` (`cursor-agent` and `codex` count toward offload share, `claude-code` does not, `-shadow` tasks are listed apart).
+Join keys are `caller_session` when present; otherwise nearby composer-run hook rows may infer a session id (`runs.jsonl` `session_id` is the engine session and is never used as a join key).
+The report prints an offload share on fresh tokens (Claude input + cache creation + output versus off-Claude input + output, cache reads shown separately), Table A capped to the top 15 sessions by Claude fresh tokens with totals over all sessions, Table B for delegating sessions, exact/inferred/unjoined join counts, and fixed caveats that it is not a counterfactual saving.
+`--json` emits the same numbers; `--min-sessions N` adds a note when fewer than N delegating sessions appear.
+
 ## Choosing which engines run
 
 A lane takes the **first enabled engine in its order**. Switching Composer off moves ordinary coding to the delegation service, not back into your own context — which is the whole point of the lanes. When every engine in a lane is off, the lane refuses and says so.

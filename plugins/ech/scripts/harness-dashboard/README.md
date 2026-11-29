@@ -20,6 +20,16 @@ Nothing is written inside the plugin directory, because Claude Code replaces it 
 `build.mjs --days N` sets the page window (default 60); `--no-check` skips the state comparison.
 `HARNESS_DASHBOARD_OUT` changes where the page is written, and `HARNESS_DASHBOARD_PORT` changes the server port.
 
+## Offload report
+
+`node offload.mjs` answers how much code-work token spend ran outside local Claude over the last N days (default 14).
+It reads Claude Code transcripts under `CLAUDE_PROJECTS_DIR` (or `~/.claude/projects`), `runs.jsonl` (`COMPOSER_LANE_LOG`), optionally `delegation-bash.jsonl` (`DELEGATION_BASH_LEDGER`) for inferred session joins, and optionally `delegation-calls.jsonl` (`DELEGATION_CALLS_LEDGER`).
+Runs join to Claude sessions on `caller_session` only; when that field is missing, nearby `delegation-bash.jsonl` composer-run rows can infer a join from timestamps (never from `runs.jsonl` `session_id`).
+Table A lists the top 15 sessions by Claude fresh tokens plus totals across every session in the window.
+Only metadata and token numbers are used; prompts and file contents are never read.
+Pass `--json` for machine output, and `--min-sessions N` to warn when fewer than N delegating sessions appear in the window.
+The headline lines report an offload share (fresh tokens), not a counterfactual saving.
+
 ## The two layouts
 
 The stage opens as an onion: your conversation at the centre, the hooks that sit in front of every edit in the first ring, the lanes it spawns in the second, the engines they run on in the third, and the claim-sentinel observer above everything.
