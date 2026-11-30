@@ -1,0 +1,211 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell — replace me</title>
+<meta name="viz-kind" content="mindmap">
+<meta name="viz-subject" content="Template — replace DATA and delete this line">
+<style>
+:root{--bg:#faf9f5;--panel:#fff;--ink:#141413;--muted:#6b6862;--line:#e3e0d8;
+  --accent:#cc785c;--accent2:#3f6f7d;--warn:#b4531f;--ok:#4d7c52;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]),:root[data-theme="dark"]{
+  --bg:#181715;--panel:#221f1d;--ink:#f2efe7;--muted:#a09a90;--line:#332f2b;
+  --accent:#e08a67;--accent2:#7fb2c2;--warn:#e2925c;--ok:#87b78d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
+*{box-sizing:border-box}
+.stage>*,.grid>*{min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif}
+header{padding:22px 26px 14px;max-width:1100px;margin:0 auto}
+h1{font-size:23px;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 26px 12px;max-width:1100px;margin:0 auto}
+button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+@media (pointer:coarse){button{min-height:44px;padding:11px 16px}}
+figure{margin:0;padding:0 12px 24px;overflow-x:auto}
+svg{width:100%;min-width:760px;height:min(74vh,720px);display:block;touch-action:none}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5;rx:9}
+.node.root rect{stroke:var(--accent);stroke-width:2.5}
+.node.key rect{stroke:var(--warn);stroke-width:2}
+.node text{font-size:12.5px;fill:var(--ink);dominant-baseline:middle}
+.node .kind{font-size:9.5px;fill:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.node{cursor:pointer}
+.edge{fill:none;stroke:var(--line);stroke-width:1.6}
+.edge.x{stroke:var(--accent2);stroke-dasharray:5 4}
+.badge{font-size:10px;fill:var(--muted)}
+footer{max-width:1100px;margin:0 auto;padding:0 26px 48px}
+.gaps{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--warn);
+  border-radius:10px;padding:14px 18px;box-shadow:var(--shadow)}
+.gaps h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px;color:var(--warn)}
+.gaps li{margin:5px 0;font-size:14px}
+</style>
+
+<header>
+  <h1 id="thesis">Thesis goes here — the claim, not the title</h1>
+  <p class="sub">One line saying what the reader will understand after this. Colour: <b>orange</b> = load-bearing, <b>blue dashed</b> = cross-link the source never draws.</p>
+</header>
+<div class="controls">
+  <button onclick="fit()">Fit</button>
+  <button onclick="expandAll(true)">Expand all</button>
+  <button onclick="expandAll(false)">Collapse to depth 1</button>
+</div>
+<figure><svg id="svg" role="img" aria-label="Mind map"><g id="g"></g></svg></figure>
+<footer><div class="gaps">
+  <h2>What the source never answers</h2>
+  <ol><li>…</li><li>…</li></ol>
+</div></footer>
+
+<script>
+const _t=new URLSearchParams(location.search).get('theme'); if(_t)document.documentElement.dataset.theme=_t;
+/* ── DATA: the only thing you edit ───────────────────────────────────────── */
+const DATA = {label:'Central thesis', kind:'claim', children:[
+  {label:'First branch', kind:'mechanism', key:true, children:[
+    {label:'Supporting node', children:[{label:'Detail', collapsed:true, children:[{label:'Deep'}]}]},
+    {label:'Second node'}]},
+  {label:'Second branch', children:[{label:'Node A'},{label:'Node B'},{label:'Node C'}]},
+  {label:'Third branch', children:[{label:'Node D'},{label:'Node E'}]}
+]};
+const CROSS = [['Supporting node','Node D']];   // pairs of labels: the edges the source omits
+/* ────────────────────────────────────────────────────────────────────────── */
+
+const svg=document.getElementById('svg'), g=document.getElementById('g');
+const W=168,H=38, RING=248;
+
+function layout(root){
+  const leaves=n=>(n.collapsed||!n.children?.length)?1:n.children.reduce((s,c)=>s+leaves(c),0);
+  (function place(n,a0,a1,d){
+    n.angle=(a0+a1)/2; n.r=d*RING; n.depth=d;
+    n.x=Math.cos(n.angle)*n.r; n.y=Math.sin(n.angle)*n.r;
+    if(n.collapsed||!n.children?.length) return;
+    const t=leaves(n); let a=a0;
+    for(const c of n.children){const s=(a1-a0)*leaves(c)/t; place(c,a,a+s,d+1); a+=s;}
+  })(root,-Math.PI,Math.PI,0);
+  return root;
+}
+const walk=(n,f)=>{f(n); if(!n.collapsed) (n.children||[]).forEach(c=>walk(c,f));};
+const clip=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+
+function render(){
+  layout(DATA); g.innerHTML='';
+  const seen=new Map(), NS='http://www.w3.org/2000/svg';
+  const add=(t,a,p)=>{const e=document.createElementNS(NS,t);
+    for(const k in a) e.setAttribute(k,a[k]); (p||g).appendChild(e); return e;};
+  walk(DATA,n=>{ seen.set(n.label,n);
+    (n.collapsed?[]:(n.children||[])).forEach(c=>
+      add('path',{class:'edge',d:`M${n.x},${n.y} Q${(n.x+c.x)/2},${(n.y+c.y)/2} ${c.x},${c.y}`}));
+  });
+  for(const [a,b] of CROSS){ const p=seen.get(a), q=seen.get(b); if(!p||!q) continue;
+    add('path',{class:'edge x',d:`M${p.x},${p.y} Q0,0 ${q.x},${q.y}`}); }
+  walk(DATA,n=>{
+    const cls='node'+(n.depth===0?' root':'')+(n.key?' key':'');
+    const grp=add('g',{class:cls,transform:`translate(${n.x-W/2},${n.y-H/2})`});
+    grp.addEventListener('click',e=>{e.stopPropagation();
+      if(n.children?.length){n.collapsed=!n.collapsed; render();}});
+    add('rect',{width:W,height:H,rx:9},grp);
+    if(n.kind) add('text',{class:'kind',x:11,y:11},grp).textContent=n.kind.toUpperCase();
+    const t=add('text',{x:11,y:n.kind?25:H/2},grp); t.textContent=clip(n.label,22);
+    if(n.children?.length&&n.collapsed)
+      add('text',{class:'badge',x:W-9,y:H/2,'text-anchor':'end'},grp).textContent='+'+n.children.length;
+  });
+  fit();
+}
+let vt={x:0,y:0,k:1};
+const apply=()=>g.setAttribute('transform',`translate(${vt.x},${vt.y}) scale(${vt.k})`);
+function fit(){
+  const b=g.getBBox(), r=svg.getBoundingClientRect();
+  vt.k=Math.min(3,Math.max(.15,Math.min((r.width-40)/b.width,(r.height-40)/b.height)));
+  vt.x=r.width/2-(b.x+b.width/2)*vt.k; vt.y=r.height/2-(b.y+b.height/2)*vt.k; apply();
+}
+function expandAll(on){ (function w(n){ if(n.children?.length) n.collapsed=on?false:n.depth>=1;
+  (n.children||[]).forEach(w); })(DATA); render(); }
+svg.addEventListener('wheel',e=>{e.preventDefault();
+  const r=svg.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const k=Math.min(4,Math.max(.15,vt.k*Math.exp(-e.deltaY*0.0015)));
+  vt.x=mx-(mx-vt.x)*k/vt.k; vt.y=my-(my-vt.y)*k/vt.k; vt.k=k; apply();},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX-vt.x,y:e.clientY-vt.y};svg.setPointerCapture(e.pointerId);});
+svg.addEventListener('pointermove',e=>{if(drag){vt.x=e.clientX-drag.x;vt.y=e.clientY-drag.y;apply();}});
+svg.addEventListener('pointerup',()=>drag=null);
+addEventListener('resize',fit);
+render();
+</script>
+<script data-sentence-divs>
+/* sentence-divs.js — every sentence in its own <div class="s">, so a comment on the published
+ * Artifact can select exactly one sentence.
+ * Inline it in any page published as an Artifact, just before </body>. viz-artifact-copy.py adds
+ * it when a page lacks it. Each sentence is a block, so it starts on its own line: an inline div
+ * was not selectable on its own in the Artifact comment tool.
+ * Runs at load and again on anything JS renders later (panels, steps, detail views).
+ * Leaves alone: code, pre, svg, buttons, form controls, and anything under data-no-split.
+ */
+(() => {
+  const BLOCKS = 'p,li,figcaption,dd,dt,td,th,blockquote,label,.lede';
+  const SKIP = 'code,pre,svg,button,select,textarea,script,style,[data-no-split]';
+  const INLINE = /^(A|ABBR|B|BDI|BDO|BR|CITE|CODE|DATA|DFN|EM|I|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRONG|SUB|SUP|TIME|U|VAR|WBR|IMG)$/;
+  // a sentence ends at . ! ? … (optionally closed by a quote or bracket), then space, then a capital,
+  // a digit or an opening quote. "e.g. the" and "3.5" never match: lowercase or no space follows.
+  const END = /([.!?…]["'”’»)\]]*)(\s+)(?=["'“‘«(]?[A-ZÀ-ÖØ-Þ0-9])/g;
+
+  const st = document.createElement('style');
+  // the comment tool picks a box only when the pointer is NOT over text:
+  // a transparent layer over each sentence makes the whole sentence behave like empty box.
+  // Links stay above it so they still click. Cost: drag-selecting text inside a sentence is off.
+  st.textContent = 'div.s{display:block;position:relative}div.s+div.s{margin-top:.3em}' +
+    'div.s::after{content:"";position:absolute;inset:0}div.s a{position:relative;z-index:1}';
+  document.head.appendChild(st);
+
+  function split(el) {
+    if (el.dataset.split || el.closest(SKIP)) return;
+    const kids = [...el.childNodes];
+    if (!kids.length) return;
+    // only prose blocks: text and inline elements. A block child means the sentences live below.
+    if (kids.some(n => n.nodeType === 1 && !INLINE.test(n.tagName))) return;
+    if (!el.textContent.trim()) return;
+    el.dataset.split = '1';
+    const groups = [[]];
+    const cur = () => groups[groups.length - 1];
+    const tail = () => cur().map(n => n.textContent).join('');
+    const brk = () => groups.push([document.createTextNode(' ')], []);
+    const START = /^["'“‘«(]?[A-ZÀ-ÖØ-Þ0-9]/;
+    for (const n of kids) {
+      if (n.nodeType !== 3) {
+        // "…closed. <b>Six</b> of twelve": the boundary sits between a text node and an element
+        const g = cur(), prev = g[g.length - 1];
+        if (prev && prev.nodeType === 3 && /[.!?…]["'”’»)\]]*\s+$/.test(prev.nodeValue) && START.test(n.textContent.trim())) {
+          prev.nodeValue = prev.nodeValue.replace(/\s+$/, ''); brk();
+        }
+        cur().push(n); continue;
+      }
+      let t = n.nodeValue;
+      // "<b>What was done.</b> Closed three times": the boundary sits after an element
+      const lead = t.match(/^\s+/);
+      if (lead && cur().length && /[.!?…]["'”’»)\]]*$/.test(tail()) && START.test(t.slice(lead[0].length))) {
+        brk(); t = t.slice(lead[0].length);
+      }
+      let last = 0, m;
+      END.lastIndex = 0;
+      while ((m = END.exec(t))) {
+        const cut = m.index + m[1].length;
+        cur().push(document.createTextNode(t.slice(last, cut)));
+        brk();   // the space sits between the divs
+        last = cut + m[2].length;
+      }
+      cur().push(document.createTextNode(t.slice(last)));
+    }
+    el.textContent = '';
+    for (const g of groups) {
+      if (g.length === 1 && g[0].nodeType === 3 && g[0].nodeValue === ' ') { el.appendChild(g[0]); continue; }
+      if (!g.some(n => n.nodeType === 1 || n.nodeValue.trim())) continue;
+      const d = document.createElement('div'); d.className = 's';
+      g.forEach(n => d.appendChild(n)); el.appendChild(d);
+    }
+  }
+  const run = root => root.querySelectorAll && root.querySelectorAll(BLOCKS).forEach(split);
+  run(document.body);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes)
+    if (n.nodeType === 1 && !n.classList.contains('s')) { if (n.matches(BLOCKS)) split(n); run(n); } })
+    .observe(document.body, { childList: true, subtree: true });
+})();
+</script>

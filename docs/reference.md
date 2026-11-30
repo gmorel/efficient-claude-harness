@@ -253,3 +253,12 @@ Check rows have no `ok` field; the harness dashboard maps `decision` to outcomes
 The coding scripts strip credential-shaped environment variables before spawning an engine, and `remote-run.mjs` refuses to send `.env` files, keys, and files containing secret-shaped strings.
 `delegate.mjs` sends the files you name to the delegation service you configured, and nowhere else.
 `browser-qa` is restricted by its instructions to local development hosts and the project's own fixtures.
+
+## Visualizer skill (ech-visualizer)
+
+Built pages and the auto-generated `index.html` live under `VIZ_DOCROOT` (default `~/viz`).
+`viz-index.py` rebuilds the index from the HTML files there; `viz-artifact-copy.py` prepares a copy for artifact publish and can stamp a URL back into the source file.
+The browser gate (`viz-check.mjs`) is optional: it needs `playwright-core` and a local Chrome or Chromium install.
+Without the gate, the skill never claims a page is verified.
+The plugin makes no network call on its own; `viz-check` only loads the file or URL you pass.
+From the repo root: `node scripts/run-plugin-tests.mjs plugins/ech-visualizer`.

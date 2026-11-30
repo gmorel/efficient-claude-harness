@@ -1,0 +1,10 @@
+{
+  "name": "ech-visualizer",
+  "version": "0.1.0",
+  "description": "An explainer skill that turns a topic into one self-contained HTML page with a manipulable diagram, and an optional browser gate.",
+  "keywords": [
+    "skill",
+    "visualizer"
+  ],
+  "license": "MIT"
+}

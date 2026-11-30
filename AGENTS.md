@@ -7,7 +7,7 @@ README.md is for humans: behaviour, switches, install steps.
 
 A Claude Code plugin marketplace.
 The plugin `ech` is the original and stays untouched by the split.
-Eight small plugins were split out of it: `ech-coder`, `ech-pre-postmortem`, `ech-claim-check`, `ech-errand`, `ech-codex-review`, `ech-mailbox`, `ech-context`, `ech-eli5`.
+Nine small plugins were split out of it: `ech-coder`, `ech-pre-postmortem`, `ech-claim-check`, `ech-errand`, `ech-codex-review`, `ech-mailbox`, `ech-context`, `ech-eli5`, `ech-visualizer`.
 The marketplace manifest is `.claude-plugin/marketplace.json`; every plugin lives in `plugins/<name>/`.
 The top-level folders `ai-coder/`, `claim-check/`, `errand/` and the like are docs only: a README and an animation builder each, never installed.
 

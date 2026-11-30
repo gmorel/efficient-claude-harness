@@ -27,6 +27,7 @@ For a whole team: `claude plugin install <plugin>@efficient-claude-harness --sco
 | [mailbox](mailbox/README.md) | Holds messages from other sessions until you ask. Off by default. | `ech-mailbox` |
 | [context](context/README.md) | A session-size hint and a guard for compaction. | `ech-context` |
 | [eli5](eli5/README.md) | The one-card output style and its Stop hook. | `ech-eli5` |
+| [visualizer](plugins/ech-visualizer/README.md) | An explainer skill: one self-contained HTML page with a manipulable diagram. | `ech-visualizer` |
 
 Each plugin folder, `plugins/<name>/`, has its own README with the install line, what to switch off while you test it, and how to roll back.
 Hooks only add a note to Claude's context. None blocks anything unless you opt in.
