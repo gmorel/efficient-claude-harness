@@ -49,6 +49,11 @@
       "name": "ech-eli5",
       "source": "./plugins/ech-eli5",
       "description": "The ELI5 one-card output style and the card-guard Stop hook."
+    },
+    {
+      "name": "ech-visualizer",
+      "source": "./plugins/ech-visualizer",
+      "description": "An explainer skill that turns a topic into one self-contained HTML page with a manipulable diagram, and an optional browser gate."
     }
   ]
 }
