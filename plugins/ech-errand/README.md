@@ -10,6 +10,7 @@ The errand router: stop the main thread from paying for runs of read-only errand
 - Switches: `ERRAND_ROUTER=warn|block|off`, or create `<data>/errand-router.off`.
 - Subagents are never routed. Without `ERRAND_ROUTER_JEV=1` nothing leaves the machine.
 - `code-explorer` returns `file:line` only: where something is, never what it does.
+- An `errand-runner` agent (Sonnet, low effort) runs a bounded multi-step read job (measure, inspect, grep, count) and returns the exact numbers; it never edits a repo.
 
 ### Enforce mode (proposed design, not yet ported from the owner's setup)
 

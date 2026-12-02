@@ -27,6 +27,8 @@ For a whole team: `claude plugin install <plugin>@efficient-claude-harness --sco
 | [mailbox](mailbox/README.md) | Holds messages from other sessions until you ask. Off by default. | `ech-mailbox` |
 | [context](context/README.md) | A session-size hint and a guard for compaction. | `ech-context` |
 | [eli5](eli5/README.md) | The one-card output style and its Stop hook. | `ech-eli5` |
+| [board](plugins/ech-board/README.md) | Whiteboard Artifact planner (Opus) and writer (Sonnet) in one cheap batch. | `ech-board` |
+| [commit-guard](plugins/ech-commit-guard/README.md) | PreToolUse Bash hook: asks before git commit, merge, push or `gh pr merge` when checks hit. | `ech-commit-guard` |
 
 Each plugin folder, `plugins/<name>/`, has its own README with the install line, what to switch off while you test it, and how to roll back.
 Hooks only add a note to Claude's context. None blocks anything unless you opt in.

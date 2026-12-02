@@ -1,0 +1,15 @@
+{
+  "name": "ech-board",
+  "version": "0.1.0",
+  "description": "Two cheap Whiteboard Artifact agents: board-planner (Opus, plans, never writes) and board-writer (Sonnet, applies a plan file in one version-pinned batch).",
+  "author": {
+    "name": "gmorel"
+  },
+  "repository": "https://github.com/gmorel/efficient-claude-harness",
+  "keywords": [
+    "whiteboard",
+    "artifact",
+    "board"
+  ],
+  "license": "MIT"
+}

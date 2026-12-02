@@ -7,7 +7,7 @@ README.md is for humans: behaviour, switches, install steps.
 
 A Claude Code plugin marketplace.
 The plugin `ech` is the original and stays untouched by the split.
-Eight small plugins were split out of it: `ech-coder`, `ech-pre-postmortem`, `ech-claim-check`, `ech-errand`, `ech-codex-review`, `ech-mailbox`, `ech-context`, `ech-eli5`.
+Ten small plugins were split out of it: `ech-coder`, `ech-pre-postmortem`, `ech-claim-check`, `ech-errand`, `ech-codex-review`, `ech-mailbox`, `ech-context`, `ech-eli5`, `ech-board`, `ech-commit-guard`.
 The marketplace manifest is `.claude-plugin/marketplace.json`; every plugin lives in `plugins/<name>/`.
 The top-level folders `ai-coder/`, `claim-check/`, `errand/` and the like are docs only: a README and an animation builder each, never installed.
 
@@ -50,7 +50,7 @@ claude plugin validate plugins/<name>
 ## Invariants
 
 - Hooks always exit 0 and never break an edit or a command, even on a crash.
-- Hooks are warn-only by default. Blocking is opt-in.
+- Hooks are warn-only by default, except ech-commit-guard, which asks by default (owner's choice 2026-12-02). Blocking is opt-in. Every other hook stays warn-only.
 - An opt-in mode (Jev) must leave default-mode output and ledgers byte-identical.
 - Without `ERRAND_ROUTER_JEV=1` (errand-router) or `ROUTE_GATE_JEV=1` (route-gate) there is no network call, and `jev-client.mjs` is not loaded.
 - Errand-router Jev mode sends the first 500 characters of the command, redacted.
