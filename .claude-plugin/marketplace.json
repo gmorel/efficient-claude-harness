@@ -28,7 +28,7 @@
     {
       "name": "ech-errand",
       "source": "./plugins/ech-errand",
-      "description": "The errand router hook (warn, or enforce per project) plus the Haiku code-explorer agent."
+      "description": "The errand router hook (warn, or enforce per project) plus the Haiku code-explorer and the Sonnet errand-runner agents."
     },
     {
       "name": "ech-codex-review",
@@ -49,6 +49,16 @@
       "name": "ech-eli5",
       "source": "./plugins/ech-eli5",
       "description": "The ELI5 one-card output style and the card-guard Stop hook."
+    },
+    {
+      "name": "ech-board",
+      "source": "./plugins/ech-board",
+      "description": "Two Whiteboard Artifact agents: board-planner (Opus, plans, never writes) and board-writer (Sonnet, applies a plan file in one version-pinned batch)."
+    },
+    {
+      "name": "ech-commit-guard",
+      "source": "./plugins/ech-commit-guard",
+      "description": "PreToolUse Bash hook that asks before git commit, merge, push or gh pr merge when secrets, scope or unsafe moves look wrong."
     }
   ]
 }
