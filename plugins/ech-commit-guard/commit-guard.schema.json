@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ech-commit-guard config (COMMIT_GUARD_CONFIG)",
+  "description": "Every key is optional. A missing file means an empty private_strings list and the defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "private_strings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Substrings that must not appear in added lines or staged paths."
+    },
+    "max_kb": {
+      "type": "number",
+      "description": "Maximum staged or pushed blob size in KiB before big-or-generated hits."
+    },
+    "outside_task": {
+      "type": "boolean",
+      "description": "When true (default), flag staged files not touched in the session transcript."
+    }
+  }
+}

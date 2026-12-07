@@ -1,0 +1,5 @@
+{
+  "private_strings": ["example-placeholder-token"],
+  "max_kb": 1024,
+  "outside_task": true
+}

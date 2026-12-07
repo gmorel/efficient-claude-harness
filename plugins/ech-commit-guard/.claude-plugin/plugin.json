@@ -1,0 +1,16 @@
+{
+  "name": "ech-commit-guard",
+  "version": "0.1.0",
+  "description": "Commit guard: a PreToolUse hook on Bash that double-checks git commit, merge, push and gh pr merge before they run.",
+  "author": {
+    "name": "gmorel"
+  },
+  "repository": "https://github.com/gmorel/efficient-claude-harness",
+  "keywords": [
+    "git",
+    "commit",
+    "security",
+    "hooks"
+  ],
+  "license": "MIT"
+}
