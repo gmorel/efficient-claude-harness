@@ -37,6 +37,7 @@ export const PATHS = {
 };
 
 const echOn = ENABLED_PLUGINS['ech@efficient-claude-harness'] === true;
+const echErrandOn = ENABLED_PLUGINS['ech-errand@efficient-claude-harness'] === true;
 const env1 = k => (process.env[k] ?? SETTINGS_ENV[k]) === '1';
 
 // expected = switched on AND meant to fire in normal daily use.
@@ -51,12 +52,12 @@ export const SWITCHES = {
 export const BOXES = [
   { id: 'main', label: 'main session', group: 'main', expected: true, why: 'every session' },
   { id: 'route-gate', label: 'route-gate', group: 'hook', expected: echOn, why: 'ech hook, PreToolUse Edit|Write' },
-  { id: 'errand-router', label: 'errand-router', group: 'hook', expected: echOn, why: 'ech hook, PreToolUse Bash|Read' },
+  { id: 'errand-router', label: 'errand-router', group: 'hook', expected: echErrandOn, why: 'ech-errand hook, PreToolUse Bash|Read' },
   { id: 'ai-coder', label: 'ech:ai-coder', group: 'agent', expected: echOn, why: 'default coding lane' },
   { id: 'ai-coder-high', label: 'ech:ai-coder-high', group: 'agent', expected: false, why: 'guarded paths only' },
   { id: 'project-coder', label: 'project coders', group: 'agent', expected: false, why: 'implementer, feature-crew-coder (project agents)' },
   { id: 'composer-merger', label: 'ech:composer-merger', group: 'agent', expected: false, why: 'only on ESCALATE' },
-  { id: 'code-explorer', label: 'ech:code-explorer', group: 'agent', expected: false, why: 'on demand' },
+  { id: 'code-explorer', label: 'ech-errand:code-explorer', group: 'agent', expected: false, why: 'on demand' },
   { id: 'browser-qa', label: 'ech:browser-qa', group: 'agent', expected: false, why: 'after UI changes' },
   { id: 'task-reviewer', label: 'ech:task-reviewer', group: 'agent', expected: false, why: 'on demand' },
   { id: 'pre-post-mortem', label: 'ech:pre-post-mortem', group: 'agent', expected: false, why: 'risky changes only' },
@@ -81,7 +82,7 @@ const AGENT_BOX = {
   'workflow-subagent': 'workflow', 'implementer': 'project-coder', 'feature-crew-coder': 'project-coder',
 };
 export function agentBox(type) {
-  const t = String(type || '').replace(/^(ech|harness):/, '');
+  const t = String(type || '').replace(/^(ech(?:-[\w-]+)?|harness):/, '');
   return AGENT_BOX[t] || 'other';
 }
 // agent type names are identifiers; anything else is dropped rather than echoed

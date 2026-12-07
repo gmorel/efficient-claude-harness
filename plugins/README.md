@@ -1,6 +1,6 @@
 # plugins
 
-- `ech`: the whole harness in one plugin. Left as it was.
+- `ech`: route-gate, coding lanes, and the other agents in one plugin (errand-router moved to `ech-errand` on 2026-12-07).
 - `ech-coder`: the coding lanes and the ai-coder front that asks Jev.
 - `ech-pre-postmortem`: the risk ritual agent and command.
 - `ech-claim-check`: a Haiku turn-end check for unverified claims, with an optional observer agent.

@@ -37,7 +37,7 @@ To try it for one session without installing, run `claude --plugin-dir plugins/e
 
 ## Switch off your local copy while you test
 
-- The installed plugin `ech@efficient-claude-harness` registers the same `errand-router.mjs` hook: set it to `false` in `enabledPlugins` of `~/.claude/settings.json`.
+- The installed plugin `ech@efficient-claude-harness` no longer registers `errand-router.mjs`; only this plugin does.
 - The `ERRAND_ROUTER_*` entries in the `env` block of `~/.claude/settings.json` (ledger, state dir, config, Jev) are read by this plugin too: leave them or remove them.
 - `~/.claude/hooks/errand-router.mjs` is not registered in `settings.json` today, so there is nothing to switch off there.
 

@@ -1,4 +1,4 @@
-// Jev (typesafe.ai) client for the errand-router opt-in classification (ERRAND_ROUTER_JEV=1).
+// Jev (typesafe.ai) client for route-gate opt-in classification (ROUTE_GATE_JEV=1).
 //
 // jevChoose({state, task, how, note, criteria, timeoutMs}) asks Jev ONE typed choice question.
 // It returns {choice, confidence, probabilities, ms, usage}, or null on ANY failure (no key, timeout, HTTP error, bad body).
@@ -8,7 +8,7 @@
 // TYPESAFE_AI_JEV_API_KEY= line of that file is used (opt-in: there is no default file).
 // The key is never printed, logged, returned or written anywhere.
 // Endpoint: process.env.JEV_URL, else https://api.typesafe.ai/v1/systemone.
-// JEV_URL is read once, when this module is first imported; errand-router imports it lazily in each hook run, so every run sees its own environment.
+// JEV_URL is read once, when this module is first imported; route-gate imports it lazily in each hook run, so every run sees its own environment.
 // A `none` criterion is added when the caller did not list one: Jev can only pick a listed key.
 // One retry on 429/503/529 if the timeout budget still allows it.
 // Every string in `state` goes through redactSecrets() first (URL passwords, bearer tokens, NAME=secret, known key shapes, long random runs).
