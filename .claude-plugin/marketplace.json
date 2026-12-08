@@ -8,7 +8,7 @@
     {
       "name": "ech",
       "source": "./plugins/ech",
-      "description": "Agents that keep the main conversation small: ai-coder lanes (Cursor Composer, a delegation service), code-explorer, browser-qa, task-reviewer, claim-sentinel, plus warn-only routing hooks."
+      "description": "Agents that keep the main conversation small: ai-coder lanes (Cursor Composer, a delegation service), browser-qa, task-reviewer, claim-sentinel, plus the route-gate edit hook. Install ech-errand for errand routing and code-explorer."
     },
     {
       "name": "ech-coder",

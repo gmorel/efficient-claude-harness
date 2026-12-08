@@ -1,6 +1,6 @@
 {
   "name": "ech",
-  "description": "Delegation harness: coding lanes (Cursor Composer, a delegation service, Codex), code-explorer, browser-qa, task-reviewer, claim-sentinel observer, and warn-only routing hooks.",
+  "description": "Delegation harness: coding lanes (Cursor Composer, a delegation service, Codex), browser-qa, task-reviewer, claim-sentinel observer, and the route-gate edit hook. Errand routing is in ech-errand.",
   "author": {
     "name": "gmorel"
   },

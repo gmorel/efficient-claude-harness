@@ -39,8 +39,9 @@ The observer costs tokens on every turn, so many people enable it only for risky
 Its thresholds (`maxLines`, `guardedMaxLines`, `maxFilesPerPrompt`) live in `<data>/route-gate.json`; `ROUTE_GATE_CONFIG` points it at a file of your choice, and an existing `~/.claude/composer-lane/route-gate.json` works as is.
 An unguarded edit with no `cursor-agent` is logged as `lane_missing` and gets no note.
 
-`errand-router` stays silent in subagents and for the eight errands after a helper returns, so you can check what the helper claimed.
-`ERRAND_ROUTER_LANE` changes the agent it suggests.
+The `errand-router` hook is registered only by the `ech-errand` plugin (`plugins/ech-errand/hooks/errand-router.mjs`); `ech` no longer installs it.
+It stays silent in subagents and for the eight errands after a helper returns, so you can check what the helper claimed.
+`ERRAND_ROUTER_LANE` changes the agent it suggests (default `ech-errand:code-explorer`).
 Half the sessions are a silent control group by default, in Jev mode and out of it, logged as `would-warn`; `ERRAND_ROUTER_HOLDOUT=0` nudges every session.
 
 `ROUTE_GATE_AGENT_PREFIX` sets the agent name in `route-gate` messages and its ledger; the default is `ech:`.
@@ -55,7 +56,7 @@ A Jev failure — no answer, timeout, HTTP error, unreadable body — never bloc
 The key is read from `TYPESAFE_AI_JEV_API_KEY`, or, only when that is empty and `JEV_ENV_FILE` names a file, from the `TYPESAFE_AI_JEV_API_KEY=` line of that file. It is never printed, logged or written.
 `JEV_URL` overrides the endpoint, which defaults to `https://api.typesafe.ai/v1/systemone`.
 
-### `errand-router`
+### `errand-router` (`ech-errand`)
 
 From the third errand in a row, the hook asks Jev which helper lane should run the call.
 It nudges only when Jev names a lane other than the main thread with a confidence of at least 0.80 (`ERRAND_ROUTER_MIN_CONF`), and it gives Jev 1500 ms (`ERRAND_ROUTER_TIMEOUT_MS`).
@@ -104,7 +105,7 @@ Lines another session appends to those ledgers during a run are printed as `REAL
 ```mermaid
 flowchart TD
   M["Main Claude · your session model"] -. observes .-> S["claim-sentinel · haiku"]
-  M --> E["code-explorer · haiku"]
+  M --> E["ech-errand:code-explorer · haiku"]
   M --> B["browser-qa · sonnet"]
   M --> R["task-reviewer · opus · high"]
   M --> P["pre-post-mortem · opus · xhigh"]
@@ -119,7 +120,7 @@ flowchart TD
   X -->|"codex CLI · effort per brief"| O["GPT-6-Astra"]
   RG["route-gate hook · on edits"] -. "nudges big edits" .-> A
   RG -. "nudges guarded paths" .-> H
-  ER["errand-router hook · on Bash and Read"] -. "nudges errand runs" .-> E
+  ER["errand-router (ech-errand) · on Bash and Read"] -. "nudges errand runs" .-> E
   RG -. "opt-in ROUTE_GATE_JEV" .-> J["Jev · typesafe.ai"]
   ER -. "opt-in ERRAND_ROUTER_JEV" .-> J
 ```
@@ -134,7 +135,7 @@ Dotted arrows from the two hooks are notes added to Claude's context, never an a
 | `ech:ai-coder` | agent | Default coding lane: briefs Cursor Composer 2.5, runs it in place, checks the result, commits nothing. Falls back to the delegation service. |
 | `ech:ai-coder-high` | agent | Guarded lane — migrations, auth, payments, secrets, CI, git hooks. Needs a written plan; runs at `opus`/`high`. |
 | `ech:composer-merger` | agent | Only on `ESCALATE` (tests pass but the diff touched tests): looks for weakened assertions and re-runs them. |
-| `ech:code-explorer` | agent | Returns `file:line` hits and nothing else. |
+| `ech-errand:code-explorer` | agent | Returns `file:line` hits and nothing else. Install `ech-errand`. |
 | `ech:browser-qa` | agent | Drives a real browser, screenshots, reports PASS/FAIL per check. Local hosts only. |
 | `ech:task-reviewer` | agent | Read-only: judges a finished task against its brief. |
 | `ech:pre-post-mortem` | agent + command | Imagines a risky change already failed and works backwards. Expensive; risky changes only. |
@@ -143,7 +144,7 @@ Dotted arrows from the two hooks are notes added to Claude's context, never an a
 | `ech:delegate-heavy-reasoning` | skill | How to send a job to the delegation service and apply the patch safely. |
 | `/ech:delegate-to-external-ai` | command | The before-and-after checklist for a delegation-service job. |
 | `route-gate` | hook, on edits | Catches a Composer-sized change being hand-written and suggests a lane. Warn-only by default. |
-| `errand-router` | hook, on Bash and Read | Catches three or more read-only errands in a row and suggests `ech:code-explorer`. Warn-only by default. |
+| `errand-router` | hook, on Bash and Read | In `ech-errand` only. Catches three or more read-only errands in a row and suggests `ech-errand:code-explorer`. Warn-only by default. |
 | `harness-dashboard` | scripts | The page in the recording above. |
 
 The plugin has no npm dependencies of its own: Node built-ins only.

@@ -12,7 +12,9 @@ Every concept below is a plugin you can install alone, and has its own folder th
 /plugin install ech-coder@efficient-claude-harness
 ```
 
-Swap `ech-coder` for any plugin in the table. The plugin `ech` is the whole harness in one install; it and a split plugin register the same hooks (`route-gate`, `errand-router`), so enable only one.
+Swap `ech-coder` for any plugin in the table.
+The plugin `ech` bundles route-gate with the coding lanes and the other agents; install `ech-errand` when you want errand routing and `code-explorer`.
+If you relied on `ech` alone for the errand hook, add `ech-errand` and do not enable both plugins' errand hooks (only `ech-errand` registers it now).
 For a whole team: `claude plugin install <plugin>@efficient-claude-harness --scope project`.
 
 ## Pick what you need

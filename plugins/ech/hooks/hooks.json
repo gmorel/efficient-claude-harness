@@ -6,12 +6,6 @@
         "hooks": [
           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/route-gate.mjs"], "timeout": 10 }
         ]
-      },
-      {
-        "matcher": "Bash|Read",
-        "hooks": [
-          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/errand-router.mjs"], "timeout": 10 }
-        ]
       }
     ]
   }

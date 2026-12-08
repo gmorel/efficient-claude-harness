@@ -6,7 +6,7 @@ README.md is for humans: behaviour, switches, install steps.
 ## What this repo is
 
 A Claude Code plugin marketplace.
-The plugin `ech` is the original and stays untouched by the split.
+The plugin `ech` is the original bundle; the owner moved errand-router out of it on 2026-12-07, so it is no longer frozen against all edits.
 Ten small plugins were split out of it: `ech-coder`, `ech-pre-postmortem`, `ech-claim-check`, `ech-errand`, `ech-codex-review`, `ech-mailbox`, `ech-context`, `ech-eli5`, `ech-board`, `ech-commit-guard`.
 The marketplace manifest is `.claude-plugin/marketplace.json`; every plugin lives in `plugins/<name>/`.
 The top-level folders `ai-coder/`, `claim-check/`, `errand/` and the like are docs only: a README and an animation builder each, never installed.
@@ -31,7 +31,7 @@ claude plugin validate plugins/<name>
 
 ## Where things go
 
-- `plugins/ech/hooks/hooks.json` registers the PreToolUse hooks `route-gate.mjs` and `errand-router.mjs`.
+- `plugins/ech/hooks/hooks.json` registers the PreToolUse hook `route-gate.mjs` only; `errand-router.mjs` lives only in `plugins/ech-errand/`.
 - `plugins/ech/hooks/lib/route-gate-jev.mjs` holds the pure Jev coder logic. Keep hook I/O out of it.
 - `plugins/ech/hooks/lib/jev-client.mjs` is the Jev client, loaded only in Jev mode.
 - `plugins/ech/scripts/harness-dashboard/` is a status page that a person runs by hand. It only reads the ledgers and the transcripts, and `lib.mjs` holds every path it uses.

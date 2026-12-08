@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Golden parity harness for the harness plugin hooks.
-// It runs the OLD hooks (the owner's originals under ~/.claude/hooks, read and executed only) and the NEW hooks (plugins/ech/hooks) on identical stdin.
+// It runs the OLD hooks (the owner's originals under ~/.claude/hooks, read and executed only) and the NEW hooks (route-gate in plugins/ech/hooks, errand-router in plugins/ech-errand/hooks) on identical stdin.
 // Per case it compares the hook decision, the exit code, the ledger records and, in the owner profile, the Jev request bodies.
 //
 // After the parity table, a PLUGIN-ONLY section runs the one check that needs the owner config (no OLD side, so no parity claim).
@@ -70,7 +70,7 @@ const OLD = {
 const OLD_CONFIG = path.join(REAL_HOME, '.claude', 'composer-lane', 'route-gate.json');
 const NEW = {
   rg: path.resolve(HERE, '..', '..', 'plugins', 'ech', 'hooks', 'route-gate.mjs'),
-  er: path.resolve(HERE, '..', '..', 'plugins', 'ech', 'hooks', 'errand-router.mjs'),
+  er: path.resolve(HERE, '..', '..', 'plugins', 'ech-errand', 'hooks', 'errand-router.mjs'),
 };
 for (const f of [...Object.values(OLD), ...Object.values(NEW)]) {
   if (!existsSync(f)) { process.stderr.write(`missing hook file: ${f}\n`); process.exit(3); }

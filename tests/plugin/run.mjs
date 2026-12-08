@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plugin-only checks for the harness plugin hooks. Teammate-runnable: needs node and git, nothing else.
-// It runs the NEW hooks (plugins/ech/hooks) alone, against a local Jev stub, in a temp directory with a temp HOME.
+// It runs the NEW hooks alone — route-gate from plugins/ech/hooks and errand-router from plugins/ech-errand/hooks — against a local Jev stub, in a temp directory with a temp HOME.
 // It needs NO ~/.claude/hooks originals and NO owner config (ERRAND_ROUTER_CONFIG is not read here), so it makes no parity claim.
 // The owner-only parity table lives in tests/parity/run.mjs.
 //
@@ -26,9 +26,10 @@ if (args.some(a => a !== '--keep')) { process.stderr.write(USAGE); process.exit(
 // ---------------------------------------------------------------- paths
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const HOOKS = path.resolve(HERE, '..', '..', 'plugins', 'ech', 'hooks');
-const RG = path.join(HOOKS, 'route-gate.mjs');
-const ER = path.join(HOOKS, 'errand-router.mjs');
+const HOOKS_ECH = path.resolve(HERE, '..', '..', 'plugins', 'ech', 'hooks');
+const HOOKS_ERRAND = path.resolve(HERE, '..', '..', 'plugins', 'ech-errand', 'hooks');
+const RG = path.join(HOOKS_ECH, 'route-gate.mjs');
+const ER = path.join(HOOKS_ERRAND, 'errand-router.mjs');
 for (const f of [RG, ER]) {
   if (!existsSync(f)) { process.stderr.write(`missing hook file: ${f}\n`); process.exit(3); }
 }
@@ -268,11 +269,12 @@ const CHECKS = [
   { id: 'po-lanes-none-reserved', hook: 'er', what: 'ERRAND_ROUTER_LANES {"none":"x"}: none is not taken, the generic lanes apply',
     env: { ERRAND_ROUTER_LANES: '{"none":"x"}' }, profile: 'plugin', steps: run(3),
     check: s => sentKeys(s, [...GENERIC_LANES, 'none']) && same(s[2].bodies[0].body.questions.voie.criteria.none, NONE_CRITERION) },
-  { id: 'po-jev-no-key', hook: 'er', what: 'ERRAND_ROUTER_JEV=1 without a key: no stub call, same output as the default mode (nudge at streak 3)',
+  { id: 'po-jev-no-key', hook: 'er', what: 'ERRAND_ROUTER_JEV=1 without a key: no stub call, same output as the default mode (nudge at streak 3, names ech-errand:code-explorer)',
     env: { TYPESAFE_AI_JEV_API_KEY: null }, profile: 'plugin', steps: run(3),
     check: async (s, c) => {
       const d = await runSide({ ...c, id: c.id + '-default-twin', env: {} }, 'default');
-      return callsOf(s) === 0 && s[2].decision.kind === 'warn' && s.every((x, i) => stepEqual(x, d[i]));
+      return callsOf(s) === 0 && s[2].decision.kind === 'warn' && s[2].decision.text.includes('ech-errand:code-explorer')
+        && s.every((x, i) => stepEqual(x, d[i]));
     } },
   { id: 'po-jev-dead-url', hook: 'er', what: 'ERRAND_ROUTER_JEV=1, key, JEV_URL on a closed port: silent, exit 0, each run under 3 s',
     env: { JEV_URL: DEAD_URL }, profile: 'plugin', steps: run(3),
@@ -386,7 +388,7 @@ const results = [];
 let exit = 0;
 try {
   buildFixtures();
-  const { decideCoderJev } = await import(path.join(HOOKS, 'lib', 'route-gate-jev.mjs'));
+  const { decideCoderJev } = await import(path.join(HOOKS_ECH, 'lib', 'route-gate-jev.mjs'));
   const unitCoderJev = () => {
     assertCoder(d => d.action === 'jev-null', decideCoderJev({ verdict: 'warn', mode: 'warn', guarded: false, jev: null }));
     assertCoder(d => d.action === 'low-confidence', decideCoderJev({ verdict: 'warn', mode: 'warn', guarded: false, jev: { choice: 'main', confidence: 0.5 } }));
