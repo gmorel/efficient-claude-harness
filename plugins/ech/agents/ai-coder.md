@@ -64,8 +64,10 @@ Say which one fired.
 ```
 CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" node "${CLAUDE_PLUGIN_ROOT}/scripts/composer-run.mjs" code --brief "$BRIEF" --workspace "<repo-root>" --task "<slug>" [--skill "<path>"]...
 ```
-**One run in five, add `--shadow opus@medium`** — or the engine on a `Shadow engine:` line in the project's `CLAUDE.md`, if there is one: the same brief also runs in a throwaway worktree that never ships, and the two diffs are saved as a pair for a blind judge.
+**One run in five, add `--shadow codex@medium`** — or the engine on a `Shadow engine:` line in the project's `CLAUDE.md`, if there is one: the same brief also runs in a throwaway worktree that never ships, and the two diffs are saved as a pair for a blind judge.
 Roll before running; say "shadow run" in the report when you did.
+If the run prints that Codex is not installed or not available (`SHADOW: codex@medium did not run`), run that one again with `--shadow opus@medium` and say so in the report.
+The Codex shadow works even while the `codex` engine is off for the lanes: it never ships.
 In place, commits nothing, works on a dirty tree.
 The printed `UNDO:` restores only the files the engine touched.
 Never call the engine CLI directly.
