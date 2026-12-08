@@ -2,7 +2,7 @@
 // Remote coding job runner — submits work to bounded Claude worker, applies patch,
 // writes ledger row. Minimal diff, match existing style, do not invent APIs.
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -35,6 +35,22 @@ const SECRET_CONTENT = [
   /ghp_[A-Za-z0-9]{20,}/,
   /(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"][^'"]{12,}['"]/i,
 ];
+// One label per pattern above, same order. The ledger names the rule that fired, never the matched text.
+const SECRET_LABELS = ['private-key', 'sk-ant', 'aws-key', 'slack-token', 'github-token', 'credential-assignment'];
+
+// Error text for the ledger: the child's stderr, then stdout, then the message without its
+// "Command failed: <command line>" head. Anything that looks like a secret is masked first.
+function redact(text) {
+  let out = String(text ?? '');
+  for (const p of SECRET_CONTENT) out = out.replace(new RegExp(p.source, p.flags.includes('g') ? p.flags : p.flags + 'g'), '[redacted]');
+  return out.replace(/(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '$1 [redacted]');
+}
+function childError(e) {
+  const pick = (v) => (v == null ? '' : String(v)).trim();
+  const msg = pick(e && e.message ? e.message : e).replace(/^Command failed:[^\n]*\n?/, '').trim();
+  const text = pick(e && e.stderr) || pick(e && e.stdout) || msg || (e && e.status != null ? `exit status ${e.status}` : 'unknown error');
+  return redact(text).slice(0, 200);
+}
 
 function flags(argv) {
   const out = {};
@@ -75,6 +91,13 @@ async function run(args) {
   const effort = f.effort ?? engine.effort ?? 'medium';
   const testCmd = f['test-cmd'];
   const dryRun = f['dry-run'];
+  // Turn limit for the worker. Passed on only when set: the service's own default is not ours to guess.
+  const maxTurnsRaw = f['max-turns'] !== undefined ? f['max-turns'] : process.env.DELEGATE_MAX_TURNS;
+  const maxTurns = maxTurnsRaw === undefined || maxTurnsRaw === '' ? null : Number(maxTurnsRaw);
+  if (maxTurns !== null && (!Number.isInteger(maxTurns) || maxTurns < 1)) {
+    console.error('remote-run: --max-turns / DELEGATE_MAX_TURNS must be a positive integer');
+    process.exit(1);
+  }
   let sessionId = process.env.CLAUDE_SESSION_ID || null;
 
   const row = {
@@ -85,6 +108,7 @@ async function run(args) {
     profile,
     model,
     effort,
+    max_turns: maxTurns,
     files_sent: 0,
     bytes_sent: 0,
     task_len: 0,
@@ -127,6 +151,7 @@ async function run(args) {
       // Check for .. and leading /.
       if (p.startsWith('/') || p.includes('..')) {
         row.outcome = 'bad_files';
+        row.error = `${p.startsWith('/') ? 'absolute path' : 'parent traversal (..)'}: ${p}`.slice(0, 200);
         writeLedger(row);
         console.error(`Bad path: ${p}`);
         process.exit(3);
@@ -135,8 +160,16 @@ async function run(args) {
       const abs = path.resolve(workspace, p);
       if (!existsSync(abs)) {
         row.outcome = 'bad_files';
+        row.error = `missing: ${p}`.slice(0, 200);
         writeLedger(row);
         console.error(`Missing file: ${p}`);
+        process.exit(3);
+      }
+      if (statSync(abs).isDirectory()) {
+        row.outcome = 'bad_files';
+        row.error = `is a directory: ${p}`.slice(0, 200);
+        writeLedger(row);
+        console.error(`Not a file (is a directory, list its files instead): ${p}`);
         process.exit(3);
       }
 
@@ -144,6 +177,7 @@ async function run(args) {
       const basename = path.basename(p);
       if (SECRET_FILES.test(basename)) {
         row.outcome = 'refused_secret';
+        row.error = `filename:${basename} at ${p}`.slice(0, 200);
         writeLedger(row);
         console.error(`Refused secret (filename): ${p}`);
         process.exit(2);
@@ -154,9 +188,10 @@ async function run(args) {
       const lines = content.split('\n');
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        for (const pattern of SECRET_CONTENT) {
-          if (pattern.test(line)) {
+        for (let k = 0; k < SECRET_CONTENT.length; k++) {
+          if (SECRET_CONTENT[k].test(line)) {
             row.outcome = 'refused_secret';
+            row.error = `content:${SECRET_LABELS[k]} at ${p}:${i + 1}`.slice(0, 200);
             writeLedger(row);
             console.error(`Refused secret (content): ${p}:${i + 1}`);
             process.exit(2);
@@ -184,8 +219,16 @@ async function run(args) {
     const taskPath = path.resolve(workspace, taskFile);
     if (!existsSync(taskPath)) {
       row.outcome = 'bad_files';
+      row.error = `task file missing: ${taskFile}`.slice(0, 200);
       writeLedger(row);
       console.error(`Task file not found: ${taskFile}`);
+      process.exit(3);
+    }
+    if (statSync(taskPath).isDirectory()) {
+      row.outcome = 'bad_files';
+      row.error = `task file is a directory: ${taskFile}`.slice(0, 200);
+      writeLedger(row);
+      console.error(`Task file is a directory: ${taskFile}`);
       process.exit(3);
     }
     const taskContent = readFileSync(taskPath, 'utf8');
@@ -207,7 +250,7 @@ async function run(args) {
     let submitOutput = '';
     try {
       submitOutput = execSync(
-        `node "${DELEGATE_CMD}" submit --profile "${profile}" --task "${taskFile}" --files "${filesList}" --model "${model}" --effort "${effort}"`,
+        `node "${DELEGATE_CMD}" submit --profile "${profile}" --task "${taskFile}" --files "${filesList}" --model "${model}" --effort "${effort}"${maxTurns !== null ? ` --max-turns ${maxTurns}` : ''}`,
         { cwd: workspace, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
       );
       const match = submitOutput.match(/submitted\s+([a-f0-9-]+)\s+/);
@@ -216,10 +259,10 @@ async function run(args) {
       row.job_id = jobId;
     } catch (e) {
       row.outcome = 'remote_failed';
-      row.error = String(e.message || e).slice(0, 200);
+      row.error = childError(e);
       row.duration_ms = Date.now() - start;
       writeLedger(row);
-      console.error('Submit failed:', e.message);
+      console.error('Submit failed:', row.error);
       process.exit(4);
     }
 
@@ -230,10 +273,10 @@ async function run(args) {
       execSync(`node "${DELEGATE_CMD}" wait "${jobId}"`, { cwd: workspace, stdio: 'inherit' });
     } catch (e) {
       row.outcome = 'remote_failed';
-      row.error = String(e.message || e).slice(0, 200);
+      row.error = childError(e);
       row.duration_ms = Date.now() - start;
       writeLedger(row);
-      console.error('Wait failed:', e.message);
+      console.error('Wait failed:', row.error);
       process.exit(4);
     }
 
@@ -244,11 +287,14 @@ async function run(args) {
 
     if (job.status !== 'succeeded') {
       row.outcome = 'remote_failed';
-      row.error = (job.error || 'Unknown error').slice(0, 200);
+      row.error = redact(job.error || 'Unknown error').slice(0, 200);
       row.duration_ms = Date.now() - start;
       writeLedger(row);
       console.error(`Job failed: ${job.status}`);
-      if (job.error) console.error(`Error: ${job.error}`);
+      if (job.error) console.error(`Error: ${row.error}`);
+      if (`${job.status} ${job.error || ''}`.includes('error_max_turns')) {
+        console.error('Hint: the worker ran out of turns. Retry with a higher --max-turns (or DELEGATE_MAX_TURNS) or with fewer files.');
+      }
       process.exit(4);
     }
 
@@ -279,7 +325,7 @@ async function run(args) {
       row.outcome = dryRun ? 'dry_run' : 'stale';
       row.duration_ms = Date.now() - start;
       writeLedger(row);
-      console.error('Apply failed:', e.message);
+      console.error('Apply failed:', childError(e));
       process.exit(dryRun ? 0 : 5);
     }
 
@@ -329,10 +375,10 @@ async function run(args) {
     process.exit(row.outcome === 'bad_patch' ? 6 : 0);
   } catch (e) {
     row.outcome = 'error';
-    row.error = String(e.message || e).slice(0, 200);
+    row.error = childError(e);
     row.duration_ms = Date.now() - (row.duration_ms || 0);
     writeLedger(row);
-    console.error('Unexpected error:', e.message);
+    console.error('Unexpected error:', row.error);
     process.exit(7);
   }
 }

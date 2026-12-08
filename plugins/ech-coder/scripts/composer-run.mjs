@@ -127,11 +127,13 @@ async function runCode() {
   const model     = arg('model', 'composer-2.5');
   // The model notation names the engine: composer-2.5 is Composer, codex@<effort> is Codex,
   // opus@/sonnet@ is a local Claude run. A developer can switch any of them off.
-  requireEngine(model.startsWith('codex@') ? 'codex' : model.startsWith('composer') ? 'composer' : 'delegation');
+  // The shadow re-invocation (below) is a throwaway run that never ships, so it may use an engine
+  // the lanes have switched off. Only that re-invocation passes --internal-shadow-run, together with its own --branch.
+  if (!(has('internal-shadow-run') && arg('branch'))) requireEngine(model.startsWith('codex@') ? 'codex' : model.startsWith('composer') ? 'composer' : 'delegation');
   const workspace = arg('workspace', process.cwd());
   const branch    = arg('branch');
   const base      = arg('base');      // start the worktree from this commit (default HEAD)
-  const shadow    = arg('shadow');    // e.g. opus@medium — run the same brief in a throwaway worktree, save the pair
+  const shadow    = arg('shadow');    // e.g. codex@medium — run the same brief in a throwaway worktree, save the pair
   const briefFile = arg('brief');
   const taskId    = arg('task', 'untitled');
 
@@ -506,8 +508,9 @@ async function runCode() {
     const sb = `shadow-${taskId}-${Date.now()}`.replace(/[^A-Za-z0-9._-]/g, '-');
     console.log(`\nSHADOW: running ${shadow} on the same brief in a throwaway worktree (never ships)…`);
     const r = spawnSync(process.execPath, [process.argv[1], 'code', '--branch', sb, '--base', preSha || 'HEAD',
-      '--model', shadow, '--brief', briefFile, '--workspace', workspace, '--task', taskId + '-shadow', ...skills.flatMap((f) => ['--skill', f])],
+      '--model', shadow, '--internal-shadow-run', '--brief', briefFile, '--workspace', workspace, '--task', taskId + '-shadow', ...skills.flatMap((f) => ['--skill', f])],
       { encoding: 'utf8', env: process.env, timeout: 3600000 });
+    if (r.status !== 0) console.log(`SHADOW: ${shadow} did not run (exit ${r.status}): ${((r.stderr || '').trim().split('\n').filter(Boolean).pop() || 'no message').slice(0, 200)}`);
     const g = (...a) => spawnSync('git', ['-C', workspace, ...a], { encoding: 'utf8' }).stdout || '';
     const nf = footprint.new_files || [];
     if (nf.length) spawnSync('git', ['-C', workspace, 'add', '-N', '--', ...nf]);
@@ -742,7 +745,7 @@ else {
   composer-run.mjs code   --brief <file> [--workspace <dir>] [--model composer-2.5|opus@<effort>|codex@<effort>] [--task <id>]
                           [--skill <SKILL.md>]...  append these skills to the brief as files the engine must read first
                           [--print-brief]          dry run: print the assembled brief (skills included) and exit
-                          [--shadow opus@medium]   also run the brief with a second engine in a throwaway worktree; save the pair
+                          [--shadow codex@medium]  also run the brief with a second engine in a throwaway worktree; save the pair
                           ^ IN PLACE: edits the working tree, commits nothing. Works on a dirty tree —
                             the printed UNDO restores only the files the engine touched.
   composer-run.mjs check  --repo <dir> --test-cmd "<verify command>"

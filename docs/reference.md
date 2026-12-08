@@ -15,6 +15,13 @@ Create `~/.config/claude-delegate/config.json` yourself, readable only by you (`
 ```
 
 `DELEGATE_CONFIG` points the scripts at a different file, and `DELEGATE_CMD` replaces the client script, which is useful for tests.
+
+`remote-run.mjs run` takes `--max-turns <n>`, or `DELEGATE_MAX_TURNS`, a positive integer passed to the service as the worker's turn limit.
+Nothing is sent when neither is set, so the service's own default applies, and the ledger row records the value in `max_turns` (`null` when unset).
+A job that fails with `error_max_turns` prints a hint to retry with a higher `--max-turns` or fewer files.
+In the ledger, `error` now holds the child's stderr (then stdout, then the message without its command line), cut to 200 characters, with secret-looking text masked.
+A `refused_secret` row names the rule and the file (`filename:.npmrc at <path>`, `content:sk-ant at <path>:<line>`), never the matched text.
+A `bad_files` row names the path and the reason: absolute path, `..`, missing, or a directory (directories are not expanded; list the files).
 Never commit this file and never paste the key into a prompt.
 
 ## Attaching claim-sentinel
@@ -113,7 +120,7 @@ flowchart TD
   M --> H["ai-coder-high · haiku"]
   M --> X["delegate-to-openai-astra · haiku"]
   A -->|"composer-run.mjs"| C["Cursor Composer 2.5"]
-  A -.->|"shadow, 1 run in 5"| SH["opus · medium"]
+  A -.->|"shadow, 1 run in 5"| SH["codex · medium"]
   A -->|"fallback: sonnet · medium"| D["Delegation service"]
   A -->|"check = ESCALATE"| G["composer-merger · sonnet"]
   H -->|"opus · high"| D
@@ -254,3 +261,11 @@ Check rows have no `ok` field; the harness dashboard maps `decision` to outcomes
 The coding scripts strip credential-shaped environment variables before spawning an engine, and `remote-run.mjs` refuses to send `.env` files, keys, and files containing secret-shaped strings.
 `delegate.mjs` sends the files you name to the delegation service you configured, and nowhere else.
 `browser-qa` is restricted by its instructions to local development hosts and the project's own fixtures.
+
+## Shadow runs
+
+`composer-run.mjs code --shadow codex@medium` re-runs the brief on Codex in a throwaway worktree that never ships, and saves the two diffs as a pair.
+The shadow re-invocation passes the internal flag `--internal-shadow-run` (with its own `--branch`), which skips the engine on/off check, so the shadow runs even while `codex` is off for the lanes.
+Normal runs and the lane picks are unchanged: Codex stays off by default.
+If the Codex plugin is missing, the shadow fails alone: the primary run's result and exit code are unchanged, the pair row has `shadow_ok: false`, and the run prints the shadow's last error line.
+The agents then retry with `--shadow opus@medium` for that run.

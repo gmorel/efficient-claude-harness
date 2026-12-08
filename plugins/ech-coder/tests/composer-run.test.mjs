@@ -216,3 +216,21 @@ test('failed ledger write does not change check stdout or exit', () => {
     'decision', 'why', 'branch', 'in_place', 'files', 'touched_tests', 'test_cmd', 'tests_passed',
   ]);
 });
+
+test('shadow run on codex fails soft when Codex is off and not installed; a plain codex run is still refused', () => {
+  const parent = mkdtempSync(path.join(tmpdir(), 'cr-'));
+  const repo = gitRepo(parent);
+  const bin = fakeBin(parent, JSON.stringify({ inputTokens: 10, outputTokens: 5 }), null);
+  const h = harness(parent);
+  const plain = runCode(h, repo, bin, ['--model', 'codex@medium']);
+  assert.equal(plain.status, 3, 'codex stays off for normal runs');
+  const r = runCode(h, repo, bin, ['--shadow', 'codex@medium']);
+  assert.equal(r.status, 0, 'the primary result is unchanged');
+  assert.match(r.stdout, /SHADOW: codex@medium did not run/);
+  assert.match(r.stdout, /codex plugin not installed/);
+  const pairs = readFileSync(path.join(data(h), 'shadows', 'pairs.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(pairs[0].shadow_ok, false);
+  assert.equal(pairs[0].shadow, 'codex@medium');
+});
+
+function data(h) { return h.data; }
