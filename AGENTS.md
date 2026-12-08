@@ -18,11 +18,14 @@ Run these before you propose a change; each must exit 0:
 ```bash
 env -u ERRAND_ROUTER_JEV -u JEV_ENV_FILE -u ROUTE_GATE_JEV -u TYPESAFE_AI_JEV_API_KEY node tests/plugin/run.mjs
 node scripts/sync-lib.mjs --check
+node tests/lint.mjs
 node scripts/run-plugin-tests.mjs plugins/<name>
 claude plugin validate .
 claude plugin validate plugins/<name>
 ```
 
+- `tests/lint.mjs` reads the tracked files. It refuses an absolute path into a home directory, a read of a tool this repository does not ship, a credential-shaped string, a tracked ledger, a file that does not parse, a shebang without its executable bit, and a dead Markdown link.
+- Before you claim a script works, run it with `env -i PATH="$PATH" HOME="$(mktemp -d)"`. This repository was extracted from one person's setup, and the recurring bug is a path that exists only there.
 - `tests/plugin/run.mjs` needs only node and git. The env flags above clear inherited Jev settings so the run is clean.
 - `claude plugin validate` may print warnings and still pass. The warning that `ech` has no `version` is intended: do not add one.
 - `node tests/parity/run.mjs` is owner-only: it needs the owner's original hooks under `~/.claude/hooks/` and `~/.config/harness/errand-router.json`, and exits 3 without them.
